@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { productDoc } from "@/data/descriptions";
 import { sellPrice, SUPPLIER_MARKUP } from "@/lib/supplierMarkup";
 import RagAssistant from "@/components/RagAssistant";
+import { SearchIcon } from "@/components/icons";
 
 // per-supplier badge color so every row states its cost source at a glance —
 // CMIT included (was previously left unlabeled, which read as "no source").
@@ -94,6 +95,35 @@ function newCustomItem(preset: { label: string; unit: string; defaultPrice: numb
     qty: "1",
     unitPrice: String(preset.defaultPrice),
   };
+}
+
+// Shared class strings so the table and the mobile cards stay visually in step.
+const ctl =
+  "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
+const navBtn =
+  "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900";
+const pagerBtn =
+  "rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-600 transition disabled:opacity-40 enabled:hover:bg-slate-50";
+// Dashed underline marks a click-to-edit value without an icon on every row.
+const editablePrice =
+  "rounded px-1.5 py-1 tabular-nums underline decoration-slate-300 decoration-dashed underline-offset-4 transition hover:bg-brand-50 hover:decoration-brand-500";
+
+// Mobile cards only: phones have no hover or tooltip to signal "tap to edit".
+// inline-block keeps the price's dashed underline from running under the icon.
+const editCue = (
+  <span className="ml-1 inline-block text-[11px]" aria-hidden="true">
+    ✏️
+  </span>
+);
+
+function statusPillClass(status: string): string {
+  const color =
+    status === "SOLD OUT"
+      ? "bg-red-50 text-red-700"
+      : status === "hidden"
+      ? "bg-slate-200 text-slate-600"
+      : "bg-emerald-50 text-emerald-700";
+  return `cursor-pointer rounded-full border-none py-1 pl-2.5 pr-1 text-xs font-medium outline-none disabled:opacity-50 ${color}`;
 }
 
 export default function CatalogClient({
@@ -188,6 +218,11 @@ export default function CatalogClient({
   // with the real ราคาช่าง/ราคาหน้าร้าน — never saved back to the Product row
   const [draftMember, setDraftMember] = useState<Record<number, string>>({});
   const [draftPublic, setDraftPublic] = useState<Record<number, string>>({});
+  // Bulk price adjust inside the quote summary. Only touches the draft prices
+  // above, so it affects this quote and is never written to the product.
+  const [adjustAmount, setAdjustAmount] = useState("10");
+  // Tracks opt-outs rather than opt-ins so newly added items start included.
+  const [adjustExcluded, setAdjustExcluded] = useState<Set<number>>(new Set());
   // จำนวน per item for THIS document only — defaults to 1, never saved back.
   const [qty, setQty] = useState<Record<number, string>>({});
   // ad-hoc service lines (e.g. labor) added to this document only.
@@ -212,6 +247,42 @@ export default function CatalogClient({
     const raw = rawCostFor(p, supplier);
     if (raw !== null) {
       setDraftMember((prev) => ({ ...prev, [p.id]: String(sellPrice(raw, supplier)) }));
+    }
+  }
+
+  function toggleAdjustItem(id: number) {
+    setAdjustExcluded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // Shifts the visible draft price(s) of the ticked quote lines. Lines with no
+  // price (Coming Soon) are skipped; a price can't go below 0.
+  function adjustDraftPrices(sign: 1 | -1) {
+    const amount = Number(adjustAmount);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const targets = items.filter((p) => selected.has(p.id) && !adjustExcluded.has(p.id));
+    const shift = (
+      prev: Record<number, string>,
+      base: (p: Product) => number | null
+    ): Record<number, string> => {
+      const next = { ...prev };
+      for (const p of targets) {
+        const current = prev[p.id] ?? base(p);
+        if (current === null || current === "") continue;
+        const value = Number(current);
+        if (Number.isFinite(value)) next[p.id] = String(Math.max(0, value + sign * amount));
+      }
+      return next;
+    };
+    if (priceDisplay === "member" || priceDisplay === "both") {
+      setDraftMember((prev) => shift(prev, (p) => p.priceMember));
+    }
+    if (priceDisplay === "public" || priceDisplay === "both") {
+      setDraftPublic((prev) => shift(prev, (p) => p.publicPrice));
     }
   }
 
@@ -332,35 +403,19 @@ export default function CatalogClient({
     if (totalPages <= 1) return null;
     return (
       <div className="my-3 flex flex-wrap items-center justify-center gap-2 text-sm">
-        <button
-          onClick={() => goToPage(1)}
-          disabled={curPage === 1}
-          className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40 enabled:hover:bg-slate-100"
-        >
+        <button onClick={() => goToPage(1)} disabled={curPage === 1} className={pagerBtn}>
           « แรก
         </button>
-        <button
-          onClick={() => goToPage(curPage - 1)}
-          disabled={curPage === 1}
-          className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40 enabled:hover:bg-slate-100"
-        >
+        <button onClick={() => goToPage(curPage - 1)} disabled={curPage === 1} className={pagerBtn}>
           ‹ ก่อนหน้า
         </button>
-        <span className="px-2">
-          หน้า {curPage} / {totalPages}
+        <span className="px-2 tabular-nums text-slate-500">
+          หน้า <span className="font-semibold text-slate-900">{curPage}</span> / {totalPages}
         </span>
-        <button
-          onClick={() => goToPage(curPage + 1)}
-          disabled={curPage === totalPages}
-          className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40 enabled:hover:bg-slate-100"
-        >
+        <button onClick={() => goToPage(curPage + 1)} disabled={curPage === totalPages} className={pagerBtn}>
           ถัดไป ›
         </button>
-        <button
-          onClick={() => goToPage(totalPages)}
-          disabled={curPage === totalPages}
-          className="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40 enabled:hover:bg-slate-100"
-        >
+        <button onClick={() => goToPage(totalPages)} disabled={curPage === totalPages} className={pagerBtn}>
           สุดท้าย »
         </button>
       </div>
@@ -729,72 +784,61 @@ export default function CatalogClient({
     );
   }
 
+  const activeFilterCount = [supplierFilter, statusFilter, contentFilter].filter((f) => f !== "all").length;
+
   return (
-    <main className="mx-auto p-4">
+    <main className="p-4 sm:px-6">
       {/* lifted clear of the "เลือก N รายการ" bulk-action bar below, which
           otherwise renders on top of (z-40 > z-30) and visually overlaps
-          the chat button in the same bottom-right corner. */}
+          the chat button in the same bottom-right corner. The bar wraps to
+          two lines on a phone, hence the larger offset there. */}
       <RagAssistant
-        liftedBottomPx={selected.size > 0 && !showSummary ? 88 : 16}
+        liftedBottomPx={selected.size > 0 && !showSummary ? (isMobile ? 128 : 88) : 16}
         onAddToProposal={addChatRecommendationsToProposal}
       />
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/" className="flex items-center gap-3" title="หน้าแรก">
+      <header className="-mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+        <Link href="/" className="flex items-center gap-2.5" title="หน้าแรก">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="NETDOI" className="h-12 w-auto" />
-          <div>
-            <h1 className="text-2xl font-bold tracking-wide">NETDOI</h1>
-            <p className="text-sm text-slate-500">
+          <img src="/logo.png" alt="NETDOI" className="h-9 w-auto" />
+          <div className="leading-tight">
+            <h1 className="text-[15px] font-bold tracking-wide text-brand-900">NETDOI</h1>
+            <p className="text-[11px] text-slate-500">
               ราคาต้นทุน + ราคาออนไลน์ (+20% ถึง +37%)
             </p>
           </div>
         </Link>
         {/* desktop: full inline row */}
-        <div className="hidden flex-wrap items-center gap-2 text-sm sm:flex">
+        <div className="hidden flex-wrap items-center gap-1 text-sm sm:flex">
           <Link
             href="/catalog/orders"
-            className="relative shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
+            className="relative mr-1 shrink-0 whitespace-nowrap rounded-full bg-brand-900 px-3.5 py-2 font-semibold text-white transition hover:bg-brand-800"
           >
-            📋 ออเดอร์
+            ออเดอร์
             {pendingCount > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
                 {pendingCount}
               </span>
             )}
           </Link>
-          <Link
-            href="/catalog/sales"
-            className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
-          >
-            🧾 รายงานการขาย
+          <Link href="/catalog/sales" className={navBtn}>
+            รายงานการขาย
           </Link>
           {role === "admin" && (
-            <Link
-              href="/catalog/users"
-              className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
-            >
-              👤 จัดการผู้ใช้
+            <Link href="/catalog/users" className={navBtn}>
+              จัดการผู้ใช้
             </Link>
           )}
           {role === "admin" && (
-            <Link
-              href="/catalog/rag-logs"
-              className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
-            >
-              🤖 RAG log
+            <Link href="/catalog/rag-logs" className={navBtn}>
+              RAG log
             </Link>
           )}
-          <Link
-            href="/"
-            className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
-          >
-            🏠 หน้าร้าน
+          <Link href="/" className={navBtn}>
+            หน้าร้าน
           </Link>
-          <span className="shrink-0 whitespace-nowrap text-slate-500">ผู้ใช้: {username}</span>
-          <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
-            className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
-          >
+          <span className="mx-2 h-5 w-px bg-slate-200" aria-hidden="true" />
+          <span className="shrink-0 whitespace-nowrap px-1 text-slate-500">{username}</span>
+          <button onClick={() => signOut({ callbackUrl: "/login" })} className={navBtn}>
             ออกจากระบบ
           </button>
         </div>
@@ -805,11 +849,11 @@ export default function CatalogClient({
         <div className="flex items-center gap-2 text-sm sm:hidden">
           <Link
             href="/catalog/orders"
-            className="relative shrink-0 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-200"
+            className="relative shrink-0 whitespace-nowrap rounded-full bg-brand-900 px-3.5 py-2 font-semibold text-white"
           >
-            📋 ออเดอร์
+            ออเดอร์
             {pendingCount > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
                 {pendingCount}
               </span>
             )}
@@ -818,7 +862,7 @@ export default function CatalogClient({
             onClick={() => setNavOpen((v) => !v)}
             aria-label="เมนู"
             aria-expanded={navOpen}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-300 text-lg hover:bg-slate-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg text-slate-600 hover:bg-slate-100"
           >
             {navOpen ? "✕" : "☰"}
           </button>
@@ -826,13 +870,13 @@ export default function CatalogClient({
       </header>
 
       {navOpen && (
-        <div className="mb-4 -mt-2 flex flex-col gap-1 rounded-md border border-slate-200 bg-white p-2 text-sm shadow-sm sm:hidden">
+        <div className="mt-2 flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 text-sm shadow-card sm:hidden">
           <Link
             href="/catalog/sales"
             onClick={() => setNavOpen(false)}
             className="rounded-md px-3 py-2.5 hover:bg-slate-100"
           >
-            🧾 รายงานการขาย
+            รายงานการขาย
           </Link>
           {role === "admin" && (
             <Link
@@ -840,7 +884,7 @@ export default function CatalogClient({
               onClick={() => setNavOpen(false)}
               className="rounded-md px-3 py-2.5 hover:bg-slate-100"
             >
-              👤 จัดการผู้ใช้
+              จัดการผู้ใช้
             </Link>
           )}
           {role === "admin" && (
@@ -849,7 +893,7 @@ export default function CatalogClient({
               onClick={() => setNavOpen(false)}
               className="rounded-md px-3 py-2.5 hover:bg-slate-100"
             >
-              🤖 RAG log
+              RAG log
             </Link>
           )}
           <Link
@@ -857,7 +901,7 @@ export default function CatalogClient({
             onClick={() => setNavOpen(false)}
             className="rounded-md px-3 py-2.5 hover:bg-slate-100"
           >
-            🏠 หน้าร้าน
+            หน้าร้าน
           </Link>
           <div className="border-t border-slate-100 pt-1">
             <span className="block px-3 py-1.5 text-slate-500">ผู้ใช้: {username}</span>
@@ -871,26 +915,29 @@ export default function CatalogClient({
         </div>
       )}
 
-      {/* sticky on mobile only — the primary use case is scanning a long list
-          on-site with no computer, and scrolling back up to re-search every
-          time is the kind of friction that makes staff give up and call in. */}
-      <div className="sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-2 bg-slate-100 px-4 pb-2 pt-2 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-0">
-        <input
-          placeholder="ค้นหา แบรนด์ / รุ่น / ชื่อ / รายละเอียด..."
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:w-64"
-        />
+      {/* sticky — the primary use case is scanning a long list, and scrolling
+          back up to re-search every time is the kind of friction that makes
+          staff give up and call in. */}
+      <div className="sticky top-0 z-20 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-slate-200/70 bg-slate-100/90 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="relative w-full sm:w-72">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-slate-400" />
+          <input
+            placeholder="ค้นหา แบรนด์ / รุ่น / ชื่อ / รายละเอียด..."
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+            className={`${ctl} w-full pl-9`}
+          />
+        </div>
         <select
           value={cat}
           onChange={(e) => {
             setCat(e.target.value);
             setPage(1);
           }}
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:flex-initial"
+          className={`${ctl} min-w-0 flex-1 sm:flex-initial`}
         >
           <option value="all">ทุกหมวด</option>
           {categories.map((c) => (
@@ -905,7 +952,7 @@ export default function CatalogClient({
             setSortBy(e.target.value);
             setPage(1);
           }}
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:flex-initial"
+          className={`${ctl} min-w-0 flex-1 sm:flex-initial`}
         >
           <option value="default">เรียง: ค่าเริ่มต้น</option>
           <option value="price-asc">ราคาหน้าร้าน: ต่ำ→สูง</option>
@@ -913,7 +960,18 @@ export default function CatalogClient({
           <option value="views-desc">เข้าชมมากสุด</option>
           <option value="brand-az">แบรนด์ A-Z</option>
         </select>
-        <label className="hidden items-center gap-1 text-sm text-slate-500 sm:flex">
+        <button
+          onClick={() => setShowMoreFilters((v) => !v)}
+          className={
+            "rounded-xl border px-3 py-2 text-sm font-medium transition " +
+            (activeFilterCount > 0
+              ? "border-brand-300 bg-brand-50 text-brand-800"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")
+          }
+        >
+          ตัวกรอง{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""} {showMoreFilters ? "▴" : "▾"}
+        </button>
+        <label className="hidden items-center gap-1.5 text-sm text-slate-500 sm:ml-auto sm:flex">
           แสดง
           <select
             value={pageSize}
@@ -921,7 +979,7 @@ export default function CatalogClient({
               setPageSize(Number(e.target.value));
               setPage(1);
             }}
-            className="rounded-md border border-slate-300 px-2 py-2 outline-none focus:border-slate-500"
+            className={ctl}
           >
             {[10, 20, 50, 100].map((n) => (
               <option key={n} value={n}>
@@ -931,29 +989,20 @@ export default function CatalogClient({
           </select>
           /หน้า
         </label>
-        <span className="text-sm text-slate-500">{sorted.length} รายการ</span>
-        <button
-          onClick={() => setShowMoreFilters((v) => !v)}
-          className={
-            "rounded-md border px-3 py-2 text-sm " +
-            (supplierFilter !== "all" || statusFilter !== "all" || contentFilter !== "all"
-              ? "border-indigo-400 bg-indigo-50 text-indigo-700"
-              : "border-slate-300 text-slate-600 hover:bg-slate-200")
-          }
-        >
-          ตัวกรองเพิ่มเติม {showMoreFilters ? "▴" : "▾"}
-        </button>
+        <span className="text-sm tabular-nums text-slate-500">
+          <span className="font-semibold text-slate-900">{sorted.length}</span> รายการ
+        </span>
       </div>
 
       {showMoreFilters && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <select
             value={supplierFilter}
             onChange={(e) => {
               setSupplierFilter(e.target.value);
               setPage(1);
             }}
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:flex-initial"
+            className={`${ctl} min-w-0 flex-1 sm:flex-initial`}
             title="กรองตามแหล่งต้นทุน (ใบราคาที่ใช้คำนวณราคาทุน)"
           >
             <option value="all">ทุกแหล่งต้นทุน</option>
@@ -969,7 +1018,7 @@ export default function CatalogClient({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:flex-initial"
+            className={`${ctl} min-w-0 flex-1 sm:flex-initial`}
           >
             <option value="all">ทุกสถานะ</option>
             <option value="in stock">พร้อมขาย</option>
@@ -982,24 +1031,42 @@ export default function CatalogClient({
               setContentFilter(e.target.value);
               setPage(1);
             }}
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-500 sm:flex-initial"
+            className={`${ctl} min-w-0 flex-1 sm:flex-initial`}
             title="หารายการที่ยังไม่มีรูป/รายละเอียดหน้าร้าน เพื่อตามไปทำต่อ"
           >
             <option value="all">ข้อมูลหน้าร้าน: ทั้งหมด</option>
             <option value="no-photo">ไม่มีรูป</option>
             <option value="no-desc">ไม่มีรายละเอียด</option>
           </select>
+          {activeFilterCount > 0 && (
+            <button
+              onClick={() => {
+                setSupplierFilter("all");
+                setStatusFilter("all");
+                setContentFilter("all");
+                setPage(1);
+              }}
+              className="px-2 py-2 text-sm font-medium text-brand-700 hover:underline"
+            >
+              ล้างตัวกรอง
+            </button>
+          )}
         </div>
       )}
 
-      <p className="mb-3 text-xs text-slate-400">
-        💡 คลิกราคาทุนเพื่อแก้ (ออนไลน์คำนวณใหม่อัตโนมัติ) · คลิกราคาหน้าร้านเพื่อตั้งราคาเอง
-        (เว้นว่าง = กลับไปใช้ราคาอัตโนมัติ) · เลือกสถานะ พร้อมขาย/SOLD OUT/ไม่แสดงหน้าร้าน ได้จาก dropdown · คลิกรูปเพื่อขยาย
-      </p>
-      {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+      <details className="mb-3 text-xs text-slate-500">
+        <summary className="w-fit cursor-pointer hover:text-slate-700">วิธีแก้ราคาและสถานะ</summary>
+        <p className="mt-1 leading-relaxed text-slate-400">
+          คลิกราคาทุนเพื่อแก้ (ออนไลน์คำนวณใหม่อัตโนมัติ) · คลิกราคาหน้าร้านเพื่อตั้งราคาเอง
+          (เว้นว่าง = กลับไปใช้ราคาอัตโนมัติ) · เลือกสถานะ พร้อมขาย/SOLD OUT/ไม่แสดงหน้าร้าน ได้จาก dropdown · คลิกรูปเพื่อขยาย
+        </p>
+      </details>
+      {error && (
+        <p className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
 
       {sorted.length === 0 && (
-        <p className="rounded-lg border border-slate-200 bg-white px-3 py-8 text-center text-slate-400">
+        <p className="rounded-2xl border border-slate-200 bg-white px-3 py-12 text-center text-slate-400 shadow-card">
           ไม่พบรายการ
         </p>
       )}
@@ -1012,15 +1079,15 @@ export default function CatalogClient({
           staff build a price proposal on-site with no computer. Only one of
           this list / the table is ever mounted (see isMobile above). */}
       {isMobile && paged.length > 0 && (
-        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
           {paged.map((p) => (
-            <div key={p.id} className="flex gap-2 p-3">
+            <div key={p.id} className={`flex gap-2 p-3 transition-colors ${selected.has(p.id) ? "bg-brand-50/70" : ""}`}>
               <label className="flex h-11 w-8 shrink-0 items-start justify-center pt-2">
                 <input
                   type="checkbox"
                   checked={selected.has(p.id)}
                   onChange={() => toggleSelected(p.id)}
-                  className="h-6 w-6"
+                  className="h-6 w-6 accent-brand-700"
                 />
               </label>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1032,15 +1099,14 @@ export default function CatalogClient({
                   setSheetSrc(p.image);
                   setSheetName(`${p.brand} ${p.model}`);
                 }}
-                className="h-14 w-14 shrink-0 cursor-zoom-in rounded border border-slate-200 bg-white object-contain"
+                className="h-14 w-14 shrink-0 cursor-zoom-in rounded-xl border border-slate-100 bg-white object-contain p-0.5"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate font-medium">
-                      {p.brand} <span className="text-slate-500">{p.model}</span>
-                    </div>
-                    <div className="text-xs text-slate-400">{p.categoryLabel}</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-brand-600">{p.brand}</div>
+                    <div className="truncate font-semibold leading-tight text-slate-900">{p.model}</div>
+                    <div className="mt-0.5 text-xs text-slate-400">{p.categoryLabel}</div>
                   </div>
                   <button
                     onClick={() => toggleExpanded(p.id)}
@@ -1060,9 +1126,10 @@ export default function CatalogClient({
                       <button
                         onClick={() => startEdit(p, "cost")}
                         title={supplierTooltip(p.supplier)}
-                        className="rounded px-1.5 py-1 font-medium hover:bg-amber-100"
+                        className={`${editablePrice} font-medium text-slate-700`}
                       >
-                        {baht(p.priceMember)} ✏️
+                        {baht(p.priceMember)}
+                        {editCue}
                       </button>
                     )}
                   </div>
@@ -1078,12 +1145,12 @@ export default function CatalogClient({
                             ? "ราคาอัตโนมัติ — คลิกเพื่อตั้งราคาเอง"
                             : "ตั้งราคาเอง — คลิกเพื่อแก้ (เว้นว่าง = อัตโนมัติ)"
                         }
-                        className={
-                          "rounded px-1.5 py-1 font-semibold hover:bg-sky-100 " +
-                          (p.publicPriceOverride !== null ? "text-sky-700" : "text-slate-700")
-                        }
+                        className={`${editablePrice} font-bold ${
+                          p.publicPriceOverride !== null ? "text-brand-700" : "text-slate-900"
+                        }`}
                       >
-                        {baht(p.publicPrice)} ✏️
+                        {baht(p.publicPrice)}
+                        {editCue}
                       </button>
                     )}
                   </div>
@@ -1095,14 +1162,7 @@ export default function CatalogClient({
                     onChange={(e) => setStatus(p, e.target.value)}
                     disabled={togglingId === p.id}
                     title="พร้อมขาย = ปกติ · SOLD OUT = ยังโชว์หน้าร้านแต่ไม่มีราคา/ซื้อไม่ได้ · ไม่แสดงหน้าร้าน = หายจากหน้าร้านเลย"
-                    className={
-                      "rounded border-none px-2 py-1 text-xs outline-none disabled:opacity-50 " +
-                      (p.status === "SOLD OUT"
-                        ? "bg-red-100 text-red-700"
-                        : p.status === "hidden"
-                        ? "bg-slate-200 text-slate-600"
-                        : "bg-emerald-100 text-emerald-700")
-                    }
+                    className={statusPillClass(p.status)}
                   >
                     <option value="in stock">พร้อมขาย</option>
                     <option value="SOLD OUT">SOLD OUT</option>
@@ -1123,9 +1183,10 @@ export default function CatalogClient({
                         <button
                           onClick={() => startEdit(p, "rawcost")}
                           title={`ต้นทุนจริงจากใบราคา ${p.supplier} (ก่อน markup) — คลิกเพื่อแก้ตามใบราคาใหม่, ราคาช่างจะคำนวณ markup ให้อัตโนมัติ`}
-                          className="rounded px-1 py-0.5 font-medium hover:bg-amber-100"
+                          className={`${editablePrice} font-medium`}
                         >
-                          {baht(rawCostFor(p, p.supplier))} ✏️
+                          {baht(rawCostFor(p, p.supplier))}
+                          {editCue}
                         </button>
                       )}
                     </div>
@@ -1158,7 +1219,7 @@ export default function CatalogClient({
                   if (!doc) return null;
                   return (
                     <details className="mt-1.5">
-                      <summary className="cursor-pointer text-xs text-sky-600 hover:text-sky-800">
+                      <summary className="cursor-pointer text-xs text-brand-600 hover:text-brand-800">
                         {doc.tagline}
                       </summary>
                       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-500">
@@ -1176,31 +1237,30 @@ export default function CatalogClient({
       )}
 
       {!isMobile && (
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-card">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-slate-800 text-white">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
             <tr>
-              <th className="px-2 py-2 text-center">
+              <th className="px-3 py-2.5 text-center">
                 <input
                   type="checkbox"
                   checked={paged.length > 0 && paged.every((p) => selected.has(p.id))}
                   onChange={toggleSelectAllVisible}
                   title="เลือกทั้งหมดในหน้านี้"
+                  className="h-4 w-4 cursor-pointer align-middle accent-brand-700"
                 />
               </th>
-              <th className="px-3 py-2 text-left">รูป</th>
-              <th className="px-3 py-2 text-left">หมวด</th>
-              <th className="px-3 py-2 text-left">แบรนด์</th>
-              <th className="px-3 py-2 text-left">รุ่น</th>
-              <th className="px-3 py-2 text-left">รายละเอียด</th>
-              <th className="px-3 py-2 text-right">
+              <th className="px-2 py-2.5 text-left font-medium">รูป</th>
+              <th className="px-3 py-2.5 text-left font-medium">สินค้า</th>
+              <th className="px-3 py-2.5 text-left font-medium">รายละเอียด</th>
+              <th className="px-3 py-2.5 text-right font-medium">
                 ราคาช่าง
                 <div className="text-[10px] font-normal text-slate-400">ต้นทุน + markup = ราคาขายช่าง</div>
               </th>
-              <th className="px-3 py-2 text-right">ช่วงราคาออนไลน์</th>
-              <th className="px-3 py-2 text-right">ราคาหน้าร้าน</th>
-              <th className="px-3 py-2 text-left">สถานะ</th>
-              <th className="px-2 py-2 text-center">
+              <th className="px-3 py-2.5 text-right font-medium">ช่วงราคาออนไลน์</th>
+              <th className="px-3 py-2.5 text-right font-medium">ราคาหน้าร้าน</th>
+              <th className="px-3 py-2.5 text-left font-medium">สถานะ</th>
+              <th className="px-2 py-2.5 text-center">
                 <span className="sr-only">รายละเอียดเพิ่มเติม</span>
               </th>
             </tr>
@@ -1208,12 +1268,13 @@ export default function CatalogClient({
           <tbody>
             {paged.map((p) => (
               <Fragment key={p.id}>
-              <tr className="border-t border-slate-100 hover:bg-slate-50">
-                <td className="px-2 py-1 text-center">
+              <tr className={`border-t border-slate-100 transition-colors ${selected.has(p.id) ? "bg-brand-50/70" : "hover:bg-slate-50"}`}>
+                <td className="px-3 py-1.5 text-center">
                   <input
                     type="checkbox"
                     checked={selected.has(p.id)}
                     onChange={() => toggleSelected(p.id)}
+                    className="h-4 w-4 cursor-pointer align-middle accent-brand-700"
                   />
                 </td>
                 <td className="px-2 py-1">
@@ -1226,12 +1287,14 @@ export default function CatalogClient({
                       setSheetSrc(p.image);
                       setSheetName(`${p.brand} ${p.model}`);
                     }}
-                    className="h-12 w-12 cursor-zoom-in rounded border border-slate-200 bg-white object-contain"
+                    className="h-12 w-12 cursor-zoom-in rounded-lg border border-slate-100 bg-white object-contain p-0.5"
                   />
                 </td>
-                <td className="px-3 py-2 text-slate-500">{p.categoryLabel}</td>
-                <td className="px-3 py-2 font-medium">{p.brand}</td>
-                <td className="px-3 py-2">{p.model}</td>
+                <td className="px-3 py-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-brand-600">{p.brand}</div>
+                  <div className="font-semibold leading-tight text-slate-900">{p.model}</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{p.categoryLabel}</div>
+                </td>
                 <td className="px-3 py-2 text-slate-600">
                   {p.name}
                   {p.note && (
@@ -1250,7 +1313,7 @@ export default function CatalogClient({
                     }
                     return (
                       <details className="mt-0.5">
-                        <summary className="cursor-pointer text-xs text-sky-600 hover:text-sky-800">
+                        <summary className="cursor-pointer text-xs text-brand-600 hover:text-brand-800">
                           {doc.tagline}
                         </summary>
                         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-500">
@@ -1269,9 +1332,9 @@ export default function CatalogClient({
                     <button
                       onClick={() => startEdit(p, "cost")}
                       title={supplierTooltip(p.supplier)}
-                      className="rounded px-2 py-1 font-medium hover:bg-amber-100"
+                      className={`${editablePrice} font-medium text-slate-700`}
                     >
-                      {baht(p.priceMember)} ✏️
+                      {baht(p.priceMember)}
                     </button>
                   )}
                   {p.supplierCosts && Object.keys(p.supplierCosts).length > 1 && (
@@ -1307,7 +1370,7 @@ export default function CatalogClient({
                     </details>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right text-emerald-700">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-500">
                   {baht(p.onlineMin)}–{baht(p.onlineMax)}
                 </td>
                 <td className="px-3 py-2 text-right">
@@ -1321,18 +1384,14 @@ export default function CatalogClient({
                           ? "ราคาอัตโนมัติ — คลิกเพื่อตั้งราคาเอง"
                           : "ตั้งราคาเอง — คลิกเพื่อแก้ (เว้นว่าง = อัตโนมัติ)"
                       }
-                      className={
-                        "rounded px-2 py-1 font-semibold hover:bg-sky-100 " +
-                        (p.publicPriceOverride !== null
-                          ? "text-sky-700"
-                          : "text-slate-700")
-                      }
+                      className={`${editablePrice} font-bold ${
+                        p.publicPriceOverride !== null ? "text-brand-700" : "text-slate-900"
+                      }`}
                     >
                       {baht(p.publicPrice)}
                       {p.publicPriceOverride !== null && (
-                        <span className="ml-1 text-[10px] text-sky-600">●แก้เอง</span>
-                      )}{" "}
-                      ✏️
+                        <span className="ml-1 text-[10px] font-medium text-brand-600">●แก้เอง</span>
+                      )}
                     </button>
                   )}
                   {p.supplierCosts && Object.keys(p.supplierCosts).length > 1 && (
@@ -1363,14 +1422,7 @@ export default function CatalogClient({
                     onChange={(e) => setStatus(p, e.target.value)}
                     disabled={togglingId === p.id}
                     title="พร้อมขาย = ปกติ · SOLD OUT = ยังโชว์หน้าร้านแต่ไม่มีราคา/ซื้อไม่ได้ · ไม่แสดงหน้าร้าน = หายจากหน้าร้านเลย"
-                    className={
-                      "rounded border-none px-2 py-0.5 text-xs outline-none disabled:opacity-50 " +
-                      (p.status === "SOLD OUT"
-                        ? "bg-red-100 text-red-700"
-                        : p.status === "hidden"
-                        ? "bg-slate-200 text-slate-600"
-                        : "bg-emerald-100 text-emerald-700")
-                    }
+                    className={statusPillClass(p.status)}
                   >
                     <option value="in stock">พร้อมขาย</option>
                     <option value="SOLD OUT">SOLD OUT</option>
@@ -1390,7 +1442,7 @@ export default function CatalogClient({
               {expandedIds.has(p.id) && (
                 <tr className="border-t border-slate-100 bg-slate-50 text-xs text-slate-500">
                   <td />
-                  <td colSpan={10} className="px-3 py-2">
+                  <td colSpan={8} className="px-3 py-2">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                       <span>
                         ต้นทุนดิบ:{" "}
@@ -1403,9 +1455,9 @@ export default function CatalogClient({
                           <button
                             onClick={() => startEdit(p, "rawcost")}
                             title={`ต้นทุนจริงจากใบราคา ${p.supplier} (ก่อน markup) — คลิกเพื่อแก้ตามใบราคาใหม่, ราคาช่างจะคำนวณ markup ให้อัตโนมัติ`}
-                            className="rounded px-1 py-0.5 font-medium hover:bg-amber-100"
+                            className={`${editablePrice} font-medium`}
                           >
-                            {baht(rawCostFor(p, p.supplier))} ✏️
+                            {baht(rawCostFor(p, p.supplier))}
                           </button>
                         )}
                       </span>
@@ -1470,59 +1522,107 @@ export default function CatalogClient({
       )}
 
       {selected.size > 0 && !showSummary && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-center gap-3 border-t border-slate-300 bg-white px-4 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.08)]">
-          <span className="text-sm font-medium text-slate-700">
+        // sticky, not fixed: the bar has to occupy layout space so it can't
+        // cover the pager at the end of the list, however many lines it wraps to.
+        <div className="sticky bottom-3 z-40 mx-auto mt-3 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-lift">
+          <span className="px-1 text-sm font-medium tabular-nums text-slate-700">
             เลือก {selected.size} รายการ
           </span>
           <button
             onClick={() => setShowSummary(true)}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="rounded-xl bg-brand-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-800"
           >
-            📝 ดูสรุปก่อนสร้าง
+            สร้างใบเสนอราคา
           </button>
-          <label className="flex items-center gap-1 text-sm text-slate-500">
-            เปลี่ยนสถานะ
-            <select
-              value=""
-              disabled={bulkStatusUpdating}
-              onChange={(e) => {
-                if (e.target.value) bulkSetStatus(e.target.value);
-                e.target.value = "";
-              }}
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-slate-500 disabled:opacity-50"
-            >
-              <option value="" disabled>
-                {bulkStatusUpdating ? "กำลังบันทึก…" : "เลือก…"}
-              </option>
-              <option value="in stock">พร้อมขาย</option>
-              <option value="SOLD OUT">SOLD OUT</option>
-              <option value="hidden">ไม่แสดงหน้าร้าน</option>
-            </select>
-          </label>
+          <select
+            value=""
+            disabled={bulkStatusUpdating}
+            aria-label="เปลี่ยนสถานะรายการที่เลือก"
+            onChange={(e) => {
+              if (e.target.value) bulkSetStatus(e.target.value);
+              e.target.value = "";
+            }}
+            className={`${ctl} disabled:opacity-50`}
+          >
+            <option value="" disabled>
+              {bulkStatusUpdating ? "กำลังบันทึก…" : "เปลี่ยนสถานะ…"}
+            </option>
+            <option value="in stock">พร้อมขาย</option>
+            <option value="SOLD OUT">SOLD OUT</option>
+            <option value="hidden">ไม่แสดงหน้าร้าน</option>
+          </select>
           <button
             onClick={() => setSelected(new Set())}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
+            className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
           >
-            ล้างที่เลือก
+            ล้าง
           </button>
         </div>
       )}
 
       {showSummary && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/60 sm:p-6">
-          <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-white sm:mx-auto sm:h-auto sm:max-w-2xl sm:rounded-lg">
+        <div className="fixed inset-0 z-50 flex flex-col bg-brand-950/60 backdrop-blur-sm sm:p-6">
+          <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-white sm:mx-auto sm:h-auto sm:max-w-2xl sm:rounded-2xl sm:shadow-lift">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <h2 className="font-semibold">สรุปก่อนสร้างใบเสนอราคา ({selected.size} รายการ)</h2>
               <button onClick={() => setShowSummary(false)} className="text-slate-500 hover:text-slate-800">
                 ✕
               </button>
             </div>
+            {(() => {
+              const includedCount = [...selected].filter((id) => !adjustExcluded.has(id)).length;
+              const canAdjust = includedCount > 0 && Number(adjustAmount) > 0;
+              const adjustBtn =
+                "rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm font-semibold text-brand-800 transition enabled:hover:bg-brand-50 disabled:opacity-40";
+              return (
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+                  <span className="text-sm font-medium text-slate-700">ปรับราคาในใบนี้</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={adjustAmount}
+                    onChange={(e) => setAdjustAmount(e.target.value)}
+                    aria-label="จำนวนเงินที่ปรับ"
+                    className={`${ctl} w-20 text-right tabular-nums`}
+                  />
+                  <span className="text-sm text-slate-500">บาท</span>
+                  <button onClick={() => adjustDraftPrices(-1)} disabled={!canAdjust} className={adjustBtn}>
+                    − ลด
+                  </button>
+                  <button onClick={() => adjustDraftPrices(1)} disabled={!canAdjust} className={adjustBtn}>
+                    + เพิ่ม
+                  </button>
+                  <span className="ml-auto text-xs tabular-nums text-slate-500">
+                    เลือกปรับ {includedCount}/{selected.size} รายการ
+                  </span>
+                  <button
+                    onClick={() => setAdjustExcluded(includedCount > 0 ? new Set(selected) : new Set())}
+                    className="text-xs font-medium text-brand-700 hover:underline"
+                  >
+                    {includedCount > 0 ? "ไม่เลือกเลย" : "เลือกทั้งหมด"}
+                  </button>
+                  <p className="w-full text-[11px] text-slate-400">
+                    ติ๊กสินค้าที่จะปรับด้านล่าง · ปรับ
+                    {priceDisplay === "member" ? "ราคาช่าง" : priceDisplay === "public" ? "ราคาหน้าร้าน" : "ทั้งสองราคา"}
+                    {" "}· มีผลเฉพาะใบนี้ ไม่บันทึกลงระบบ
+                  </p>
+                </div>
+              );
+            })()}
             <div className="flex-1 overflow-y-auto px-4 py-3">
               {items
                 .filter((p) => selected.has(p.id))
                 .map((p) => (
                   <div key={p.id} className="flex flex-col gap-2 border-b border-slate-100 py-2 sm:flex-row sm:items-center sm:gap-3">
                     <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={!adjustExcluded.has(p.id)}
+                        onChange={() => toggleAdjustItem(p.id)}
+                        aria-label={`ปรับราคา ${p.brand} ${p.model}`}
+                        title="ติ๊ก = รวมในการปรับราคาด้านบน"
+                        className="h-5 w-5 shrink-0 cursor-pointer accent-brand-700"
+                      />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.image} alt={p.model} className="h-10 w-10 shrink-0 rounded border border-slate-200 object-contain" />
                       <div className="flex-1 text-sm font-medium">{p.brand} {p.model}</div>
@@ -1688,16 +1788,16 @@ export default function CatalogClient({
               <button
                 onClick={() => generateProposal("pdf")}
                 disabled={generating !== null}
-                className="flex-1 rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50 sm:flex-initial"
+                className="flex-1 rounded-xl bg-brand-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:opacity-50 sm:flex-initial"
               >
-                {generating === "pdf" ? "กำลังสร้าง…" : "📄 ดาวน์โหลด PDF"}
+                {generating === "pdf" ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
               </button>
               <button
                 onClick={() => generateProposal("png")}
                 disabled={generating !== null}
-                className="flex-1 rounded-md bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50 sm:flex-initial"
+                className="flex-1 rounded-xl border border-brand-200 bg-white px-3.5 py-2 text-sm font-semibold text-brand-800 transition hover:bg-brand-50 disabled:opacity-50 sm:flex-initial"
               >
-                {generating === "png" ? "กำลังสร้าง…" : "🖼️ ดาวน์โหลด PNG"}
+                {generating === "png" ? "กำลังสร้าง…" : "ดาวน์โหลด PNG"}
               </button>
             </div>
           </div>
@@ -1705,8 +1805,8 @@ export default function CatalogClient({
       )}
 
       {pngPages && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/60 sm:p-6">
-          <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-white sm:mx-auto sm:h-auto sm:max-w-2xl sm:rounded-lg">
+        <div className="fixed inset-0 z-50 flex flex-col bg-brand-950/60 backdrop-blur-sm sm:p-6">
+          <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-white sm:mx-auto sm:h-auto sm:max-w-2xl sm:rounded-2xl sm:shadow-lift">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <h2 className="font-semibold">ใบเสนอราคา ({pngPages.length} รูป)</h2>
               <button onClick={closePngPages} className="text-slate-500 hover:text-slate-800">
