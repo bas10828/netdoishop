@@ -24,7 +24,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
 
   const products: MetadataRoute.Sitemap = rows.map((r) => ({
-    url: `${SITE_URL}/product/${productSlug(r)}`,
+    // slugs can contain Thai; sitemap URLs must be percent-encoded
+    url: encodeURI(`${SITE_URL}/product/${productSlug(r)}`),
     lastModified: r.updatedAt,
     changeFrequency: "weekly",
     priority: 0.8,
