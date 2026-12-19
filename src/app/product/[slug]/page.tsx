@@ -291,8 +291,15 @@ export default async function ProductPage(
               <li className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-card">
                 <WrenchIcon className="text-lg text-brand-600" /> ติดตั้งแม่สาย–เชียงราย
               </li>
-              <li className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-card">
-                <ChatIcon className="text-lg text-brand-600" /> LINE {LINE_ID}
+              <li>
+                <a
+                  href={LINE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-full items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-card transition hover:text-brand-900 hover:shadow-lift"
+                >
+                  <ChatIcon className="text-lg text-brand-600" /> LINE {LINE_ID}
+                </a>
               </li>
             </ul>
 

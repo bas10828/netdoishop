@@ -1,7 +1,9 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicPrice } from "@/lib/pricing";
 import { deviceImage } from "@/lib/deviceImage";
 import { productSlug, SITE_URL } from "@/lib/seo";
+import { resolveLook, type LookParams } from "@/lib/look";
 import ShopClient from "./ShopClient";
 
 const CATEGORY_ORDER = [
@@ -35,10 +37,36 @@ const CATEGORY_ORDER = [
 
 export const dynamic = "force-dynamic";
 
+// Links shared to LINE/Facebook show the mountain card (festive in season).
+// Everything else is inherited from the root layout.
+export async function generateMetadata(
+  { searchParams }: { searchParams: Promise<LookParams> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const { festival } = resolveLook(await searchParams);
+  const { openGraph, twitter } = await parent;
+  const url = `/season/share-${festival ?? "doi"}.jpg`;
+  return {
+    openGraph: { ...openGraph, images: [{ url, width: 1200, height: 630, alt: "NETDOI" }] } as Metadata["openGraph"],
+    twitter: {
+      card: "summary_large_image",
+      title: twitter?.title ?? undefined,
+      description: twitter?.description ?? undefined,
+      images: [url],
+    },
+  };
+}
+
 // PUBLIC home page. No login. MUST NOT expose cost price (priceMember) or the
 // online min/max range — only one computed sale price per item is sent to the
 // client.
-export default async function ShopHome() {
+export default async function ShopHome({
+  searchParams,
+}: {
+  searchParams: Promise<LookParams>;
+}) {
+  const look = resolveLook(await searchParams);
+
   const rows = await prisma.product.findMany({
     where: {
       // "hidden" = staff-only, never shown on the storefront. SOLD OUT still
@@ -105,5 +133,5 @@ export default async function ShopHome() {
     return label ? { key, label } : null;
   }).filter(Boolean) as { key: string; label: string }[];
 
-  return <ShopClient products={products} categories={categories} siteUrl={SITE_URL} />;
+  return <ShopClient products={products} categories={categories} siteUrl={SITE_URL} look={look} />;
 }

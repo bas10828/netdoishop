@@ -5,9 +5,11 @@ import Link from "next/link";
 import { addToCart, useCart, cartCount, cartTotal } from "@/lib/cart";
 import ShareButton from "@/components/ShareButton";
 import StoreHeader from "@/components/StoreHeader";
+import DoiHero, { NetworkMesh, SnowCap, sectionBackground } from "@/components/DoiScene";
+import { isDark, type Look } from "@/lib/look";
 import LineQrModal from "@/components/LineQrModal";
 import StoreFooter from "@/components/StoreFooter";
-import { LINE_ID } from "@/lib/contact";
+import { LINE_ID, LINE_URL } from "@/lib/contact";
 import {
   CameraIcon,
   CartIcon,
@@ -110,10 +112,12 @@ export default function ShopClient({
   products,
   categories,
   siteUrl,
+  look,
 }: {
   products: PublicProduct[];
   categories: { key: string; label: string }[];
   siteUrl: string;
+  look: Look;
 }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
@@ -219,8 +223,14 @@ export default function ShopClient({
     setPage(Math.min(Math.max(1, n), totalPages));
   };
 
-  const pagerBtn =
-    "flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:bg-slate-50 disabled:opacity-40";
+  const { festival } = look;
+  const dark = isDark(look);
+  // text sitting directly on the page background
+  const muted = dark ? "text-slate-300" : "text-slate-500";
+  const strong = dark ? "text-white" : "text-slate-900";
+  const pagerBtn = dark
+    ? "inline-flex h-9 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3.5 text-sm font-medium text-slate-100 transition enabled:hover:bg-white/20 disabled:opacity-40"
+    : "flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition enabled:hover:border-slate-300 enabled:hover:bg-slate-50 disabled:opacity-40";
 
   const renderPager = () =>
     totalPages <= 1 ? null : (
@@ -231,8 +241,8 @@ export default function ShopClient({
         <button onClick={() => goToPage(curPage - 1)} disabled={curPage === 1} className={pagerBtn}>
           <ChevronLeftIcon /> ก่อนหน้า
         </button>
-        <span className="px-3 text-sm text-slate-500">
-          หน้า <span className="font-semibold text-slate-900">{curPage}</span> / {totalPages}
+        <span className={`px-3 text-sm ${muted}`}>
+          หน้า <span className={`font-semibold ${strong}`}>{curPage}</span> / {totalPages}
         </span>
         <button onClick={() => goToPage(curPage + 1)} disabled={curPage === totalPages} className={pagerBtn}>
           ถัดไป <ChevronRightIcon />
@@ -243,11 +253,27 @@ export default function ShopClient({
       </div>
     );
 
+  const cardStyle = dark
+    ? `shadow-[0_18px_40px_-18px_rgb(0_0_0/0.7)] ${
+        festival === "newyear"
+          ? "border-[#ffe2ac]/70 hover:shadow-[0_0_44px_-6px_rgb(255_200_120/0.6)]"
+          : "border-white hover:shadow-[0_0_44px_-6px_rgb(130_205_255/0.6)]"
+      }`
+    : `shadow-card hover:shadow-lift ${
+        festival === "newyear" ? "border-[#e6bf6a]/70" : "border-slate-200/80 hover:border-slate-300"
+      }`;
+  // keeps the status badge clear of the snow cap
+  const badgeTop = festival === "christmas" ? "top-5" : "top-3";
+
   const chip = (selected: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
-      selected
-        ? "border-brand-900 bg-brand-900 text-white"
-        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
+      dark
+        ? selected
+          ? "border-white bg-white text-brand-900"
+          : "border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white"
+        : selected
+          ? "border-brand-900 bg-brand-900 text-white"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
     }`;
 
   return (
@@ -256,16 +282,29 @@ export default function ShopClient({
 
       {/* hero + search */}
       <section className="relative overflow-hidden bg-brand-900 text-white">
+        <DoiHero look={look} />
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,white_1px,transparent_1px),linear-gradient(to_bottom,white_1px,transparent_1px)] [background-size:32px_32px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-sky-400/20 blur-3xl"
-        />
-        <div className="relative mx-auto grid max-w-[1400px] gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1fr_auto] lg:items-center">
+          className={`relative mx-auto grid max-w-[1400px] gap-8 px-4 pt-9 sm:px-6 sm:pt-14 lg:grid-cols-[1fr_auto] lg:items-end lg:pb-20 ${
+            festival ? "pb-44 lg:min-h-[clamp(660px,40vw,800px)]" : "pb-52 lg:min-h-[clamp(560px,36vw,700px)]"
+          }`}
+        >
           <div className="max-w-2xl">
+            {festival && (
+              <p
+                className={`mb-5 font-display text-[2.6rem] leading-none lg:hidden ${
+                  festival === "christmas" ? "italic text-white" : "text-[#ffe2ac]"
+                }`}
+              >
+                {festival === "christmas" ? (
+                  "Merry Christmas"
+                ) : (
+                  <>
+                    <span className="mb-1 block font-sans text-sm font-medium">สวัสดีปีใหม่</span>
+                    <span className="text-7xl">{look.yearBE}</span>
+                  </>
+                )}
+              </p>
+            )}
             <p className="text-sm font-medium text-sky-300">NETDOI TECHNOLOGY</p>
             <h1 className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
               อุปกรณ์เน็ตเวิร์ก &amp; กล้องวงจรปิด
@@ -290,15 +329,22 @@ export default function ShopClient({
               <li className="flex items-center gap-2">
                 <WrenchIcon className="text-base text-sky-300" /> ติดตั้งโซนแม่สาย–เชียงราย
               </li>
-              <li className="flex items-center gap-2">
-                <ChatIcon className="text-base text-sky-300" /> สอบถามทาง LINE {LINE_ID}
+              <li>
+                <a
+                  href={LINE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 underline-offset-4 hover:text-white hover:underline"
+                >
+                  <ChatIcon className="text-base text-sky-300" /> สอบถามทาง LINE {LINE_ID}
+                </a>
               </li>
             </ul>
           </div>
 
           <Link
             href="/camera-set"
-            className="group hidden w-80 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur transition hover:bg-white/10 lg:block"
+            className="group hidden w-80 rounded-2xl border border-white/15 bg-brand-950/50 p-5 backdrop-blur transition hover:bg-brand-950/60 lg:block"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-400/20 text-2xl text-sky-200">
               <CameraIcon />
@@ -312,207 +358,197 @@ export default function ShopClient({
         </div>
       </section>
 
-      <main className="mx-auto max-w-[1400px] px-4 sm:px-6">
-        {/* filters */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 py-4">
-          <select
-            value={cat}
-            onChange={(e) => {
-              setCat(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 outline-none focus:border-brand-400 sm:max-w-xs"
-          >
-            <option value="all">ทุกหมวดสินค้า</option>
-            {categories.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <span className="text-sm text-slate-500">
-            <span className="font-semibold text-slate-900">{filtered.length.toLocaleString("th-TH")}</span> รายการ
-          </span>
-          <label className="ml-auto hidden items-center gap-2 text-sm text-slate-500 sm:flex">
-            แสดง
+      {/* after dark the sky carries on from the hero's treeline down to the
+          top of the footer scene */}
+      <div className="relative" style={{ background: sectionBackground(look) }}>
+        {!festival && <NetworkMesh look={look} />}
+        <main className={`relative mx-auto max-w-[1400px] px-4 sm:px-6 ${dark ? "pb-16" : ""}`}>
+          {/* filters */}
+          <div className={`flex flex-wrap items-center gap-3 border-b py-4 ${dark ? "border-white/10" : "border-slate-200"}`}>
             <select
-              value={pageSize}
+              value={cat}
               onChange={(e) => {
-                setPageSize(Number(e.target.value));
+                setCat(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-full border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-400"
+              className="h-10 flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 outline-none focus:border-brand-400 sm:max-w-xs"
             >
-              {[10, 20, 30, 40, 50, 100].map((n) => (
-                <option key={n} value={n}>
-                  {n}
+              <option value="all">ทุกหมวดสินค้า</option>
+              {categories.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
                 </option>
               ))}
             </select>
-            ต่อหน้า
-          </label>
-        </div>
+            <span className={`text-sm ${muted}`}>
+              <span className={`font-semibold ${strong}`}>{filtered.length.toLocaleString("th-TH")}</span> รายการ
+            </span>
+            <label className={`ml-auto hidden items-center gap-2 text-sm sm:flex ${muted}`}>
+              แสดง
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="h-9 rounded-full border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-brand-400"
+              >
+                {[10, 20, 30, 40, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              ต่อหน้า
+            </label>
+          </div>
 
-        {/* brand filter: popular chips + dropdown for the rest */}
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {chipBrands.map((b) => (
-            <button
-              key={b}
-              onClick={() => {
-                setBrand(b);
+          {/* brand filter: popular chips + dropdown for the rest */}
+          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            {chipBrands.map((b) => (
+              <button
+                key={b}
+                onClick={() => {
+                  setBrand(b);
+                  setPage(1);
+                }}
+                className={chip(brand === b)}
+              >
+                {b === "all" ? "ทุกแบรนด์" : b}
+              </button>
+            ))}
+            <select
+              value={otherBrands.includes(brand) ? brand : ""}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                setBrand(e.target.value);
                 setPage(1);
               }}
-              className={chip(brand === b)}
+              className={`${chip(otherBrands.includes(brand))} outline-none`}
             >
-              {b === "all" ? "ทุกแบรนด์" : b}
-            </button>
-          ))}
-          <select
-            value={otherBrands.includes(brand) ? brand : ""}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              setBrand(e.target.value);
-              setPage(1);
-            }}
-            className={`${chip(otherBrands.includes(brand))} outline-none`}
-          >
-            <option value="">แบรนด์อื่น ({otherBrands.length})</option>
-            {otherBrands.map((b) => (
-              <option key={b} value={b} className="text-slate-900">
-                {b}
-              </option>
-            ))}
-          </select>
-        </div>
+              <option value="" className="text-slate-900">แบรนด์อื่น ({otherBrands.length})</option>
+              {otherBrands.map((b) => (
+                <option key={b} value={b} className="text-slate-900">
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {/* scroll target + top pager */}
-        <div ref={listTopRef} className="scroll-mt-24" />
-        {renderPager()}
+          {/* scroll target + top pager */}
+          <div ref={listTopRef} className="scroll-mt-24" />
+          {renderPager()}
 
-        {/* product grid */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {paged.map((p) => (
-            <article
-              key={p.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lift"
-            >
-              <Link href={`/product/${p.slug}`} target="_blank" rel="noopener" className="block">
-                <div className="relative flex aspect-[16/11] items-center justify-center bg-white p-6">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={p.image}
-                    alt={p.model}
-                    loading="lazy"
-                    className="max-h-full max-w-full object-contain transition duration-300 group-hover:scale-[1.04]"
-                  />
-                  {p.soldOut ? (
-                    <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white">
-                      สินค้าหมด
-                    </span>
-                  ) : p.price === null ? (
-                    <span className="absolute left-3 top-3 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                      เร็วๆ นี้
-                    </span>
-                  ) : null}
-                </div>
-                <div className="border-t border-slate-100 px-3 pt-3 sm:px-4">
-                  <div className="flex items-center gap-1.5 text-[11px] sm:text-xs">
-                    <span className="font-semibold uppercase tracking-wide text-brand-600">{p.brand}</span>
-                    <span className="text-slate-300">•</span>
-                    <span className="truncate text-slate-500">{p.categoryLabel}</span>
-                  </div>
-                  <h3 className="mt-1 font-semibold leading-snug text-slate-900 group-hover:text-brand-700">
-                    {p.model}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-slate-500">{p.name}</p>
-                </div>
-              </Link>
-              <div className="flex flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-4">
-                <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
-                  <EyeIcon /> เข้าชม {baht(p.viewCount)} ครั้ง
-                </div>
-                <div className="flex-1" />
-                {p.price !== null ? (
-                  <>
-                    <div className="mt-3 text-xl font-bold tracking-tight text-slate-900">
-                      ฿{baht(p.price)}
-                    </div>
-                    {memberPrices[p.id] !== undefined && (
-                      <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-sky-700">
-                        <WrenchIcon /> ราคาช่าง ฿{baht(memberPrices[p.id])}
-                      </div>
-                    )}
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      {/* quantity chooser */}
-                      <div className="flex items-center rounded-full border border-slate-200">
-                        <button
-                          onClick={() => setQtyOf(p.id, qtyOf(p.id) - 1)}
-                          className="h-9 w-8 rounded-l-full text-lg text-slate-500 hover:bg-slate-50"
-                          aria-label="ลดจำนวน"
-                        >
-                          −
-                        </button>
-                        <input
-                          type="number"
-                          min={1}
-                          value={qtyOf(p.id)}
-                          onChange={(e) => setQtyOf(p.id, Number(e.target.value))}
-                          className="h-9 w-8 bg-transparent text-center text-sm font-medium outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-                          aria-label="จำนวน"
-                        />
-                        <button
-                          onClick={() => setQtyOf(p.id, qtyOf(p.id) + 1)}
-                          className="h-9 w-8 rounded-r-full text-lg text-slate-500 hover:bg-slate-50"
-                          aria-label="เพิ่มจำนวน"
-                        >
-                          +
-                        </button>
-                      </div>
-                      <ShareButton
-                        url={`${siteUrl}/product/${p.slug}`}
-                        title={`${p.brand} ${p.model}`}
-                        text={`${p.brand} ${p.model} — ${p.name}`}
-                        size="sm"
-                      />
-                    </div>
-                    <button
-                      onClick={() => handleAdd(p)}
-                      className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-sm font-semibold text-white transition ${
-                        justAdded === p.id ? "bg-emerald-600" : "bg-brand-900 hover:bg-brand-800"
-                      }`}
-                    >
-                      {justAdded === p.id ? (
-                        <>
-                          <CheckIcon /> เพิ่มแล้ว
-                        </>
-                      ) : (
-                        <>
-                          <CartIcon /> ใส่ตะกร้า
-                        </>
-                      )}
-                    </button>
-                  </>
-                ) : p.soldOut ? (
-                  <div className="mt-3 flex items-center gap-2">
-                    <span className="flex h-9 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-100 text-[13px] font-medium text-slate-500 sm:text-sm">
-                      สินค้าหมด
-                    </span>
-                    <ShareButton
-                      url={`${siteUrl}/product/${p.slug}`}
-                      title={`${p.brand} ${p.model}`}
-                      text={`${p.brand} ${p.model} — ${p.name}`}
-                      size="sm"
+          {/* product grid */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {paged.map((p, i) => (
+              <article
+                key={p.id}
+                className={`group relative flex flex-col rounded-2xl border bg-white transition duration-200 hover:-translate-y-0.5 ${cardStyle}`}
+              >
+                {festival === "christmas" && <SnowCap variant={i} />}
+                {!festival && <span aria-hidden="true" className="link-pulse" />}
+                <Link href={`/product/${p.slug}`} target="_blank" rel="noopener" className="block">
+                  <div className="relative flex aspect-[16/11] items-center justify-center rounded-t-2xl bg-white p-6">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={p.image}
+                      alt={p.model}
+                      loading="lazy"
+                      className="max-h-full max-w-full object-contain transition duration-300 group-hover:scale-[1.04]"
                     />
+                    {p.soldOut ? (
+                      <span className={`absolute left-3 ${badgeTop} rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white`}>
+                        สินค้าหมด
+                      </span>
+                    ) : p.price === null ? (
+                      <span className={`absolute left-3 ${badgeTop} rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800`}>
+                        เร็วๆ นี้
+                      </span>
+                    ) : null}
                   </div>
-                ) : (
-                  <>
-                    <div className="mt-3 flex items-center gap-2">
+                  <div className="border-t border-slate-100 px-3 pt-3 sm:px-4">
+                    <div className="flex items-center gap-1.5 text-[11px] sm:text-xs">
+                      <span className="font-semibold uppercase tracking-wide text-brand-600">{p.brand}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="truncate text-slate-500">{p.categoryLabel}</span>
+                    </div>
+                    <h3 className="mt-1 font-semibold leading-snug text-slate-900 group-hover:text-brand-700">
+                      {p.model}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-slate-500">{p.name}</p>
+                  </div>
+                </Link>
+                <div className="flex flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-4">
+                  <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
+                    <EyeIcon /> เข้าชม {baht(p.viewCount)} ครั้ง
+                  </div>
+                  <div className="flex-1" />
+                  {p.price !== null ? (
+                    <>
+                      <div className="mt-3 text-xl font-bold tracking-tight text-slate-900">
+                        ฿{baht(p.price)}
+                      </div>
+                      {memberPrices[p.id] !== undefined && (
+                        <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-sky-700">
+                          <WrenchIcon /> ราคาช่าง ฿{baht(memberPrices[p.id])}
+                        </div>
+                      )}
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        {/* quantity chooser */}
+                        <div className="flex items-center rounded-full border border-slate-200">
+                          <button
+                            onClick={() => setQtyOf(p.id, qtyOf(p.id) - 1)}
+                            className="h-9 w-8 rounded-l-full text-lg text-slate-500 hover:bg-slate-50"
+                            aria-label="ลดจำนวน"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            value={qtyOf(p.id)}
+                            onChange={(e) => setQtyOf(p.id, Number(e.target.value))}
+                            className="h-9 w-8 bg-transparent text-center text-sm font-medium outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                            aria-label="จำนวน"
+                          />
+                          <button
+                            onClick={() => setQtyOf(p.id, qtyOf(p.id) + 1)}
+                            className="h-9 w-8 rounded-r-full text-lg text-slate-500 hover:bg-slate-50"
+                            aria-label="เพิ่มจำนวน"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <ShareButton
+                          url={`${siteUrl}/product/${p.slug}`}
+                          title={`${p.brand} ${p.model}`}
+                          text={`${p.brand} ${p.model} — ${p.name}`}
+                          size="sm"
+                        />
+                      </div>
                       <button
-                        onClick={() => setShowLine(true)}
-                        className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#06C755] text-[13px] font-semibold text-[#06A84A] transition hover:bg-[#06C755]/10 sm:gap-1.5 sm:text-sm"
+                        onClick={() => handleAdd(p)}
+                        className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-sm font-semibold text-white transition ${
+                          justAdded === p.id ? "bg-emerald-600" : "bg-brand-900 hover:bg-brand-800"
+                        }`}
                       >
-                        <ChatIcon /> สอบถามราคา
+                        {justAdded === p.id ? (
+                          <>
+                            <CheckIcon /> เพิ่มแล้ว
+                          </>
+                        ) : (
+                          <>
+                            <CartIcon /> ใส่ตะกร้า
+                          </>
+                        )}
                       </button>
+                    </>
+                  ) : p.soldOut ? (
+                    <div className="mt-3 flex items-center gap-2">
+                      <span className="flex h-9 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-100 text-[13px] font-medium text-slate-500 sm:text-sm">
+                        สินค้าหมด
+                      </span>
                       <ShareButton
                         url={`${siteUrl}/product/${p.slug}`}
                         title={`${p.brand} ${p.model}`}
@@ -520,24 +556,45 @@ export default function ShopClient({
                         size="sm"
                       />
                     </div>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          onClick={() => setShowLine(true)}
+                          className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#06C755] text-[13px] font-semibold text-[#06A84A] transition hover:bg-[#06C755]/10 sm:gap-1.5 sm:text-sm"
+                        >
+                          <ChatIcon /> สอบถามราคา
+                        </button>
+                        <ShareButton
+                          url={`${siteUrl}/product/${p.slug}`}
+                          title={`${p.brand} ${p.model}`}
+                          text={`${p.brand} ${p.model} — ${p.name}`}
+                          size="sm"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+            {filtered.length === 0 && (
+              <div className="col-span-full flex flex-col items-center py-20 text-center">
+                <SearchIcon className="text-4xl text-slate-300" />
+                <p className={`mt-3 font-medium ${dark ? "text-white" : "text-slate-600"}`}>ไม่พบสินค้า</p>
+                <p className="mt-1 text-sm text-slate-400">ลองคำค้นอื่น หรือสอบถามทาง{" "}
+                  <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                    LINE {LINE_ID}
+                  </a>
+                </p>
               </div>
-            </article>
-          ))}
-          {filtered.length === 0 && (
-            <div className="col-span-full flex flex-col items-center py-20 text-center">
-              <SearchIcon className="text-4xl text-slate-300" />
-              <p className="mt-3 font-medium text-slate-600">ไม่พบสินค้า</p>
-              <p className="mt-1 text-sm text-slate-400">ลองคำค้นอื่น หรือสอบถามทาง LINE {LINE_ID}</p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {renderPager()}
-      </main>
+          {renderPager()}
+        </main>
+      </div>
 
-      <StoreFooter />
+      <StoreFooter flush={dark} />
       {count > 0 && <div className="h-20 sm:hidden" />}
 
       {/* sticky cart bar — mobile only, shown when cart has items */}

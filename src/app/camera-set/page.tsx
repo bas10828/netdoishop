@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { resolvePublicPrice } from "@/lib/pricing";
 import { deviceImage } from "@/lib/deviceImage";
 import { productSlug } from "@/lib/seo";
+import { resolveLook, type LookParams } from "@/lib/look";
 import { productDoc } from "@/data/descriptions";
 import { cameraInstallNote } from "@/lib/ragRetrieval";
 import type { SetProduct } from "@/lib/cameraSet";
@@ -15,7 +16,12 @@ export const metadata: Metadata = {
   description: "เลือกจำนวนกล้อง ระดับภาพ และจำนวนวันที่อยากดูย้อนหลัง แล้วได้ชุดกล้อง + NVR + ฮาร์ดดิสก์ พร้อมราคาทันที",
 };
 
-export default async function CameraSetPage() {
+export default async function CameraSetPage({
+  searchParams,
+}: {
+  searchParams: Promise<LookParams>;
+}) {
+  const look = resolveLook(await searchParams);
   const rows = await prisma.product.findMany({
     where: {
       // recommending what to buy — skip SOLD OUT as well as hidden
@@ -65,5 +71,5 @@ export default async function CameraSetPage() {
     });
   }
 
-  return <CameraSetClient catalog={catalog} />;
+  return <CameraSetClient look={look} catalog={catalog} />;
 }

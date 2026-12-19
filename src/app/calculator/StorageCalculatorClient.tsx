@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import SdCardCalculatorPanel from "./SdCardCalculatorPanel";
 import StoreHeader from "@/components/StoreHeader";
+import { DoiBand } from "@/components/DoiScene";
+import type { Look } from "@/lib/look";
 import StoreFooter from "@/components/StoreFooter";
 import { CameraIcon, ChevronRightIcon, DiskIcon } from "@/components/icons";
 import { calcDailyGB, GENERIC_BITRATE_MBPS_BY_MP, CODEC_FACTORS, capacityFromModel, mpFromName } from "@/lib/storageCalc";
@@ -157,9 +159,11 @@ const smallInput =
 export default function StorageCalculatorClient({
   products,
   tapoCameraProducts,
+  look,
 }: {
   products: Product[];
   tapoCameraProducts: TapoCameraProduct[];
+  look: Look;
 }) {
   const [mode, setMode] = useState<"nvr" | "sdcard">("nvr");
   const [goalMode, setGoalMode] = useState<"days" | "hdd">("days");
@@ -322,12 +326,14 @@ export default function StorageCalculatorClient({
     <div className="min-h-screen bg-slate-50">
       <StoreHeader active="calculator" />
 
-      <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">คำนวณ HDD กล้องวงจรปิด</h1>
-          <p className="mt-1 text-slate-500">บอกจำนวนกล้องกับความละเอียด แล้วดูว่าต้องใช้ HDD เท่าไหร่ หรือเก็บย้อนหลังได้กี่วัน</p>
-        </div>
+      <DoiBand
+        look={look}
+        title="คำนวณ HDD กล้องวงจรปิด"
+        subtitle="บอกจำนวนกล้องกับความละเอียด แล้วดูว่าต้องใช้ HDD เท่าไหร่ หรือเก็บย้อนหลังได้กี่วัน"
+        containerClassName="max-w-[1200px] px-4 sm:px-6"
+      />
 
+      <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
         {/* top-level mode switch — NVR/DVR multi-camera vs single WiFi camera + SD
             card are different calculation domains (shared storage/bandwidth/bays
             vs one camera's own local card) */}

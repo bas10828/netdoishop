@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai } from "next/font/google";
+import { Bodoni_Moda, IBM_Plex_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { SITE_URL, SITE_NAME, localBusinessJsonLd } from "@/lib/seo";
 import RagWidgetGate from "@/components/RagWidgetGate";
@@ -10,6 +10,16 @@ const fontSans = IBM_Plex_Sans_Thai({
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-sans",
+});
+
+// Seasonal hero lettering only; not preloaded so other pages never fetch it.
+const fontDisplay = Bodoni_Moda({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
+  preload: false,
+  variable: "--font-display",
 });
 
 const DESCRIPTION =
@@ -64,7 +74,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="th" className={fontSans.variable}>
+    <html lang="th" className={`${fontSans.variable} ${fontDisplay.variable}`}>
       <body className="bg-slate-100 font-sans text-slate-900 antialiased">
         <script
           type="application/ld+json"

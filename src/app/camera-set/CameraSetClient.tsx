@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import StoreHeader from "@/components/StoreHeader";
+import { DoiBand } from "@/components/DoiScene";
+import type { Look } from "@/lib/look";
 import { ChatIcon, CartIcon, CheckIcon } from "@/components/icons";
 import { addToCart } from "@/lib/cart";
 import {
@@ -85,7 +87,7 @@ function Stepper({
   );
 }
 
-export default function CameraSetClient({ catalog }: { catalog: SetProduct[] }) {
+export default function CameraSetClient({ catalog, look }: { catalog: SetProduct[]; look: Look }) {
   const [indoor, setIndoor] = useState(2);
   const [outdoor, setOutdoor] = useState(2);
   const [tier, setTier] = useState<Tier>("eco");
@@ -152,10 +154,12 @@ export default function CameraSetClient({ catalog }: { catalog: SetProduct[] }) 
     <div className="min-h-screen bg-slate-50 pb-28">
       <StoreHeader active="camera-set" />
 
-      <div className="mx-auto max-w-3xl px-4 pt-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">จัดชุดกล้องวงจรปิด</h1>
-        <p className="mt-1 text-slate-500">ตอบ 3 ข้อ ได้ชุดกล้อง TP-Link VIGI พร้อมราคาทันที</p>
-      </div>
+      <DoiBand
+        look={look}
+        title="จัดชุดกล้องวงจรปิด"
+        subtitle="ตอบ 3 ข้อ ได้ชุดกล้อง TP-Link VIGI พร้อมราคาทันที"
+        containerClassName="max-w-3xl px-4"
+      />
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
         {/* 1. camera count */}

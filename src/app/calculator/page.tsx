@@ -2,11 +2,17 @@ import { prisma } from "@/lib/prisma";
 import { resolvePublicPrice } from "@/lib/pricing";
 import { deviceImage } from "@/lib/deviceImage";
 import { productSlug } from "@/lib/seo";
+import { resolveLook, type LookParams } from "@/lib/look";
 import StorageCalculatorClient from "./StorageCalculatorClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function CalculatorPage() {
+export default async function CalculatorPage({
+  searchParams,
+}: {
+  searchParams: Promise<LookParams>;
+}) {
+  const look = resolveLook(await searchParams);
   const rows = await prisma.product.findMany({
     where: {
       // storage calculator recommends what to buy — still exclude SOLD OUT
@@ -82,5 +88,5 @@ export default async function CalculatorPage() {
     slug: productSlug(r),
   }));
 
-  return <StorageCalculatorClient products={products} tapoCameraProducts={tapoCameraProducts} />;
+  return <StorageCalculatorClient look={look} products={products} tapoCameraProducts={tapoCameraProducts} />;
 }

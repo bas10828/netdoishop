@@ -128,7 +128,7 @@ export default function CheckoutClient() {
             เลือกซื้อสินค้า
           </Link>
         </div>
-        <StoreFooter />
+        <StoreFooter plain />
       </div>
     );
   }
@@ -299,7 +299,7 @@ export default function CheckoutClient() {
         <div className="h-24 sm:hidden" />
       </main>
 
-      <StoreFooter />
+      <StoreFooter plain />
 
       {/* sticky send bar — mobile only */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 shadow-lift backdrop-blur-md sm:hidden">

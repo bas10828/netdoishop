@@ -1,10 +1,23 @@
+"use client";
+
 import Link from "next/link";
 import { FB_URL, LINE_ID, LINE_URL, PHONE } from "@/lib/contact";
+import { DoiFooterScene, treelineColor, useLook } from "./DoiScene";
 import { ChatIcon, FacebookIcon, PhoneIcon } from "./icons";
 
-export default function StoreFooter() {
+// `plain` keeps the scenery off a page (checkout); `flush` drops the gap above
+// when the page's own background already runs down to the footer.
+export default function StoreFooter({ plain = false, flush = false }: { plain?: boolean; flush?: boolean }) {
+  const currentLook = useLook();
+  const look = plain ? null : currentLook;
+
+  // the footer takes the treeline's colour so the scene runs into it
   return (
-    <footer className="mt-16 bg-brand-950 text-slate-300">
+    <footer
+      className={`bg-brand-950 text-slate-300 ${flush ? "" : "mt-16"}`}
+      style={look ? { backgroundColor: treelineColor(look) } : undefined}
+    >
+      {look && <DoiFooterScene look={look} />}
       <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-10 sm:grid-cols-3 sm:px-6">
         <div>
           <div className="flex items-center gap-2.5">
